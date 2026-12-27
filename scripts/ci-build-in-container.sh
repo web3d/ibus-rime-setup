@@ -33,3 +33,19 @@ python3 -m unittest -v \
     tests.test_core.ReloadEngineTest
 
 ./scripts/build-deb.sh "$SUFFIX"
+
+# 安装/卸载冒烟测试：验证 postinst 安装补丁引擎并备份原引擎、prerm 正确恢复
+DEB=$(ls dist/ibus-rime-setup_*~"${SUFFIX}"_*.deb | head -n 1)
+ENGINE=/usr/lib/ibus-rime/ibus-engine-rime
+ORIG_MD5=$(md5sum "$ENGINE" | awk '{print $1}')
+apt-get install -y "$PWD/$DEB"
+test -x /usr/libexec/ibus-setup-rime
+cmp -s "$ENGINE" /usr/lib/ibus-rime-setup/ibus-engine-rime
+test -f "$ENGINE.orig"
+test "$(md5sum "$ENGINE.orig" | awk '{print $1}')" = "$ORIG_MD5"
+/usr/libexec/ibus-setup-rime --version
+grep -q '^Exec=/usr/libexec/ibus-setup-rime' /usr/share/applications/ibus-setup-rime.desktop
+apt-get purge -y ibus-rime-setup
+test "$(md5sum "$ENGINE" | awk '{print $1}')" = "$ORIG_MD5"
+test ! -e "$ENGINE.orig"
+echo "DEB_INSTALL_VERIFY_OK"

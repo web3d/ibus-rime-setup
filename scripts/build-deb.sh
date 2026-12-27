@@ -17,7 +17,7 @@ print(m.group(1) if m else "0.0.0")
 PY
 )}
 ARCH=${ARCH:-$(dpkg --print-architecture)}
-DEB_VERSION="${VERSION}-1~${SUFFIX}"
+DEB_VERSION="${VERSION}-1.${SUFFIX}"
 DIST_DIR=$ROOT_DIR/dist
 STAGE=$ROOT_DIR/build/deb/$SUFFIX
 OUT=$DIST_DIR/${PKG_NAME}_${DEB_VERSION}_${ARCH}.deb

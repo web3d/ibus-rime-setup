@@ -31,21 +31,23 @@ GitHub Actions（[.github/workflows/build-packages.yml](.github/workflows/build-
 
 ## 通过 GitHub Actions 构建分发包
 
-- 推送到 `main` 分支或手动 `workflow_dispatch`：在 ubuntu-latest 上用 Docker 分别启动 5 个目标发行版容器，安装依赖、按目标版本拉取 ibus-rime 源码并打补丁、运行补丁验证与核心测试，再生成 `dist/ibus-rime-setup_<版本>-1~<发行版>_amd64.deb`，上传为 Actions artifacts。
+- 推送到 `main` 分支或手动 `workflow_dispatch`：在 ubuntu-latest 上用 Docker 分别启动 5 个目标发行版容器，安装依赖、按目标版本拉取 ibus-rime 源码并打补丁、运行补丁验证与核心测试，再生成 `dist/ibus-rime-setup_<版本>-1.<发行版>_amd64.deb`，上传为 Actions artifacts。
 - 推送 `v*` 标签：额外创建/更新 GitHub Release 并上传全部 `.deb`。
 - 本地可复现单发行版构建（需 Docker）：
 
 ```sh
 docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 \
   sh -c './scripts/ci-build-in-container.sh ubuntu22.04'
-# 生成 dist/ibus-rime-setup_<版本>-1~ubuntu22.04_amd64.deb
+# 生成 dist/ibus-rime-setup_0.3.0-1.ubuntu22.04_amd64.deb
 ```
 
 安装构建产物（会自动拉取运行依赖）：
 
 ```sh
-sudo apt install ./dist/ibus-rime-setup_0.3.0-1~ubuntu24.04_amd64.deb
+sudo apt install ./dist/ibus-rime-setup_0.3.0-1.ubuntu24.04_amd64.deb
 ```
+
+已发布产物可在 <https://github.com/web3d/ibus-rime-setup/releases> 下载。
 
 `.deb` 的 postinst 会把原 `/usr/lib/ibus-rime/ibus-engine-rime` 备份为 `.orig` 后安装补丁引擎；`prerm` 在卸载时恢复原引擎。系统升级 `ibus-rime` 包后，可执行 `sudo dpkg-reconfigure ibus-rime-setup` 重新套用补丁。安装后重启 Rime 引擎使输入法菜单「设置」入口生效。
 

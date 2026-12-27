@@ -5,7 +5,9 @@
 参照 IBus 设置面板（`ibus-setup`）为 **ibus-rime** 开发的图形化参数设置面板。
 
 ibus-rime 本身没有设置界面，所有配置都要手改 `~/.config/ibus/rime/*.custom.yaml` 再重新部署。
-本工具提供一个 GTK3 界面的面板：可以出现在 `ibus-setup` 的 Rime 引擎「首选项」按钮、GNOME 设置的输入源菜单「首选项」，也可以独立启动。
+本工具提供一个 GTK3 界面的面板：可以出现在 `ibus-setup` 的 Rime 引擎「首选项」按钮、GNOME 设置的输入源菜单「首选项」、GNOME 顶部通知区域的输入法下拉菜单「设置」，也可以独立启动。
+
+仓库：<https://github.com/web3d/ibus-rime-setup>
 
 ## 功能
 
@@ -58,8 +60,17 @@ sudo apt install python3-gi gir1.2-gtk-3.0 python3-yaml librime-bin
 
 ```sh
 cd ibus-rime-setup
+# 先以普通用户构建带「设置」菜单入口的 ibus-rime 引擎（输出 build/ibus-engine-rime）
+./scripts/build-ibus-rime-patched.sh
+# 再安装面板、桌面入口及补丁引擎（原始引擎备份为 ibus-engine-rime.orig）
 sudo ./install.sh
 ```
+
+`build-ibus-rime-patched.sh` 会拉取 `rime/ibus-rime` 1.6.0 源码并应用
+`patches/ibus-rime-settings-menu.patch`；缺少 `libibus-1.0-dev` / `libnotify-dev` /
+`libgdk-pixbuf-2.0-dev` 时，脚本会用 `apt-get download` 解压 `.deb` 中的头文件到
+`build/devroot`（不安装到系统、不需要 root），仅 `glib` 与 `librime` 开发文件需要本机已有
+（`sudo apt install libglib2.0-dev librime-dev`）。
 
 安装脚本会写入两个桌面文件：
 
@@ -68,10 +79,15 @@ sudo ./install.sh
 
 ### 三种打开方式
 
-1. **GNOME 设置**：设置 → 键盘（Keyboard）→ 输入源（Input Sources）→ `Chinese (Rime)` 右侧三点菜单 → **Preferences / 首选项**。
+1. **GNOME 顶部通知区域的输入法下拉菜单**：选中 `Chinese (Rime)` 时，在「部署」「同步」下方新增 **设置** 项，点击直接打开面板。
+   该项由补丁后的 ibus-rime 引擎作为 IBus 属性 `setup` 暴露（与「部署」「同步」同一机制），安装在 `/usr/lib/ibus-rime/ibus-engine-rime`；原始二进制备份在 `ibus-engine-rime.orig`。
+   安装/更新后需重启 Rime 引擎使新菜单生效（面板「维护 → 重新启动 Rime 引擎」或重新切换输入法）；
+   系统更新 `ibus-rime` 包可能覆盖该二进制，届时重新运行 `sudo ./install.sh` 即可。
+   `uninstall.sh` 会自动恢复原始引擎。
+2. **GNOME 设置**：设置 → 键盘（Keyboard）→ 输入源（Input Sources）→ `Chinese (Rime)` 右侧三点菜单 → **Preferences / 首选项**。
    GNOME Control Center 会按 `ibus-setup-<IBus 引擎名>.desktop` 查找桌面文件（Rime 的引擎名是 `rime`，因此需要 `ibus-setup-rime.desktop`）；安装脚本已经写好该文件，不需要改 `rime.xml` 或 `ibus-setup`。
-2. **IBus 首选项**：`ibus-setup` → 输入法 → 选中「中文 (Rime) / rime」→ 点击「首选项」。ibus-setup 检测到 `/usr/libexec/ibus-setup-rime` 后会自动启用该按钮。
-3. 直接运行 `/usr/libexec/ibus-setup-rime`，或在应用菜单里找「Rime 输入法设置」。
+3. **IBus 首选项**：`ibus-setup` → 输入法 → 选中「中文 (Rime) / rime」→ 点击「首选项」。ibus-setup 检测到 `/usr/libexec/ibus-setup-rime` 后会自动启用该按钮。
+4. 直接运行 `/usr/libexec/ibus-setup-rime`，或在应用菜单里找「Rime 输入法设置」。
 
 卸载：
 
@@ -79,7 +95,7 @@ sudo ./install.sh
 sudo ./uninstall.sh
 ```
 
-卸载会移除程序、两个桌面入口与 launcher，不会删除 `~/.config/ibus/rime` 下的用户配置。
+卸载会移除程序、launcher、桌面入口并恢复原始 ibus-rime 引擎，不会删除 `~/.config/ibus/rime` 下的用户配置。
 
 ## 开发与测试
 
@@ -108,6 +124,13 @@ python3 -m unittest -v tests.test_all_parameters # 全量参数回归：逐页�
 - 运行后不会触碰真实的 `~/.config/ibus/rime`。
 
 `install.sh` 支持 `DESTDIR=/tmp/stage` 做打包预演。
+
+验证输入法菜单「设置」补丁引擎（会实际初始化引擎属性列表并触发外部启动命令）：
+
+```sh
+./scripts/verify-ibus-rime-patched.sh
+# 预期输出含 prop[3] key=setup label=设置 与 PATCH_VERIFY_OK
+```
 
 ## 参数覆盖说明
 

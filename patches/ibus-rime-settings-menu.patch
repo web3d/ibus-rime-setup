@@ -1,0 +1,55 @@
+diff --git a/rime_engine.c b/rime_engine.c
+index e308f99..72e8c75 100644
+--- a/rime_engine.c
++++ b/rime_engine.c
+@@ -7,6 +7,10 @@
+ // TODO:
+ #define _(x) (x)
+ 
++#ifndef IBUS_RIME_SETUP_COMMAND
++#define IBUS_RIME_SETUP_COMMAND "/usr/libexec/ibus-setup-rime"
++#endif
++
+ extern RimeApi *rime_api;
+ 
+ typedef struct _IBusRimeEngine IBusRimeEngine;
+@@ -153,6 +157,18 @@ ibus_rime_engine_init (IBusRimeEngine *rime_engine)
+                            PROP_STATE_UNCHECKED,
+                            NULL);
+   ibus_prop_list_append(rime_engine->props, prop);
++  label = ibus_text_new_from_static_string("设置");
++  tips = ibus_text_new_from_static_string(_("Settings"));
++  prop = ibus_property_new("setup",
++                           PROP_TYPE_NORMAL,
++                           label,
++                           IBUS_RIME_ICONS_DIR "/pen.png",
++                           tips,
++                           TRUE,
++                           TRUE,
++                           PROP_STATE_UNCHECKED,
++                           NULL);
++  ibus_prop_list_append(rime_engine->props, prop);
+ }
+ 
+ static void
+@@ -567,6 +583,20 @@ static void ibus_rime_engine_property_activate (IBusEngine *engine,
+         !rime_api->get_option(rime_engine->session_id, "ascii_mode"));
+     ibus_rime_engine_update(rime_engine);
+   }
++  else if (!strcmp("setup", prop_name)) {
++    const gchar* setup_command = g_getenv("IBUS_RIME_SETUP_COMMAND");
++    if (setup_command == NULL || setup_command[0] == '\0') {
++      setup_command = IBUS_RIME_SETUP_COMMAND;
++    }
++    GError* error = NULL;
++    if (!g_spawn_command_line_async(setup_command, &error)) {
++      g_warning("Failed to launch %s: %s", setup_command,
++                error ? error->message : "unknown error");
++      if (error != NULL) {
++        g_error_free(error);
++      }
++    }
++  }
+ }
+ 
+ static void ibus_rime_engine_candidate_clicked (IBusEngine *engine,

@@ -28,4 +28,9 @@ rm -rf "$DATA_DIR"
 rm -f "$LIBEXEC_DIR/ibus-setup-rime"
 rm -f "$APPS_DIR/ibus-rime-setup.desktop"
 rm -f "$APPS_DIR/ibus-setup-rime.desktop"
+ENGINE_DIR="$DESTDIR/usr/lib/ibus-rime"
+if [ -f "$ENGINE_DIR/ibus-engine-rime.orig" ]; then
+    mv -f "$ENGINE_DIR/ibus-engine-rime.orig" "$ENGINE_DIR/ibus-engine-rime"
+    echo "已恢复原始 ibus-rime 引擎。"
+fi
 echo "已卸载 ibus-rime-setup（未改动 ~/.config/ibus/rime 下的用户配置）。"

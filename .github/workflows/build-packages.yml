@@ -72,8 +72,8 @@ jobs:
         run: |
           set -eux
           tag="${GITHUB_REF_NAME}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" artifacts/*.deb --clobber
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" artifacts/*.deb --clobber -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" artifacts/*.deb --title "$tag" --generate-notes
+            gh release create "$tag" artifacts/*.deb --title "$tag" --generate-notes -R "$GITHUB_REPOSITORY"
           fi

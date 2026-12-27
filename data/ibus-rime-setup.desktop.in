@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Rime Preferences
+Name[zh_CN]=Rime 输入法设置
+Comment=Settings panel for ibus-rime
+Comment[zh_CN]=ibus-rime 图形化设置面板
+Exec=@LIBEXEC_DIR@/ibus-setup-rime
+Icon=/usr/share/ibus-rime/icons/rime.png
+Terminal=false
+Categories=Settings;DesktopSettings;

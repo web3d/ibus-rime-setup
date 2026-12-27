@@ -9,6 +9,46 @@ ibus-rime 本身没有设置界面，所有配置都要手改 `~/.config/ibus/ri
 
 仓库：<https://github.com/web3d/ibus-rime-setup>
 
+## 支持的发行版与依赖
+
+面板本体依赖：Python ≥ 3.10（`from __future__ import annotations` + `X | None` 类型写法）、PyGObject + GTK 3、PyYAML、`rime_deployer` / `rime_dict_manager`（`librime-bin`）、`ibus-rime`（≥ 1.4.0）。
+补丁引擎在每个目标发行版内从源码重新编译，链接该发行版自己的 `librime` / `libibus` / `libnotify`，因此不存在跨发行版 ABI 问题。
+
+GitHub Actions（[.github/workflows/build-packages.yml](.github/workflows/build-packages.yml)）按以下矩阵构建 `.deb`（amd64）：
+
+| 目标 | 镜像 | Python | ibus-rime（构建源码版本） | GNOME 输入源首选项入口 |
+| --- | --- | --- | --- | --- |
+| Ubuntu 22.04 (jammy) | `ubuntu:22.04` | 3.10 | 1.5.0 | 需要 GNOME ≥ 41（Ubuntu 22.04 为 42 ✓） |
+| Ubuntu 24.04 (noble) | `ubuntu:24.04` | 3.12 | 1.5.0 | 需要 GNOME ≥ 41（Ubuntu 24.04 为 46 ✓） |
+| Ubuntu 26.04 (resolute) | `ubuntu:26.04` | 3.14 | 1.6.0 | 需要 GNOME ≥ 41（Ubuntu 26.04 为 50 ✓） |
+| Debian 12 (bookworm) | `debian:12` | 3.11 | 1.5.0 | GNOME 43 ✓ |
+| Debian 13 (trixie) | `debian:13` | 3.13 | 1.5.1 | GNOME 48 ✓ |
+
+说明：
+- 补丁引擎补丁已验证可无冲突应用到 ibus-rime 的 1.4.0 / 1.5.0 / 1.5.1 / 1.6.0 / 1.6.1 源码标签；构建脚本按目标发行版 `apt-cache policy ibus-rime` 的候选版本自动选择对应的上游源码标签。
+- GNOME 设置 → 键盘 → 输入源 → 三点菜单的「首选项」入口需要 gnome-control-center ≥ 41；更老的桌面（如 Debian 11 的 GNOME 3.38）没有该菜单项，但仍可通过输入法下拉菜单的「设置」、IBus 首选项或直接运行 `/usr/libexec/ibus-setup-rime` 打开面板。
+- 未列入矩阵的旧版本（Ubuntu 20.04 已 EOL、Python 3.8；Debian 11 已 EOL）不在支持范围内；Debian testing/sid（当前 ibus-rime 1.6.1）理论上可用构建脚本本地构建，但不在正式支持矩阵中。
+
+## 通过 GitHub Actions 构建分发包
+
+- 推送到 `main` 分支或手动 `workflow_dispatch`：在 ubuntu-latest 上用 Docker 分别启动 5 个目标发行版容器，安装依赖、按目标版本拉取 ibus-rime 源码并打补丁、运行补丁验证与核心测试，再生成 `dist/ibus-rime-setup_<版本>-1~<发行版>_amd64.deb`，上传为 Actions artifacts。
+- 推送 `v*` 标签：额外创建/更新 GitHub Release 并上传全部 `.deb`。
+- 本地可复现单发行版构建（需 Docker）：
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 \
+  sh -c './scripts/ci-build-in-container.sh ubuntu22.04'
+# 生成 dist/ibus-rime-setup_<版本>-1~ubuntu22.04_amd64.deb
+```
+
+安装构建产物（会自动拉取运行依赖）：
+
+```sh
+sudo apt install ./dist/ibus-rime-setup_0.3.0-1~ubuntu24.04_amd64.deb
+```
+
+`.deb` 的 postinst 会把原 `/usr/lib/ibus-rime/ibus-engine-rime` 备份为 `.orig` 后安装补丁引擎；`prerm` 在卸载时恢复原引擎。系统升级 `ibus-rime` 包后，可执行 `sudo dpkg-reconfigure ibus-rime-setup` 重新套用补丁。安装后重启 Rime 引擎使输入法菜单「设置」入口生效。
+
 ## 功能
 
 窗口为一个 8 页 Notebook，底部是「放弃更改 / 应用并部署 / 关闭」操作栏：

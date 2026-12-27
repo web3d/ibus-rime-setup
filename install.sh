@@ -78,34 +78,11 @@ fi
 
 mkdir -p "$APPS_DIR"
 # GNOME 设置 → 键盘 → 输入源 → 三点菜单 → 首选项，会查找 ibus-setup-<引擎名>.desktop
-cat > "$APPS_DIR/ibus-setup-rime.desktop" <<EOF
-[Desktop Entry]
-Name=IBus Rime Setup
-Name[zh_CN]=Rime 输入法设置
-Comment=Set Rime Preferences
-Comment[zh_CN]=设置 Rime 输入法首选项
-Exec=$REAL_LIBEXEC/ibus-setup-rime
-Icon=/usr/share/ibus-rime/icons/rime.png
-NoDisplay=true
-Terminal=false
-Type=Application
-StartupNotify=true
-Categories=Settings;
-EOF
-
+sed "s#@LIBEXEC_DIR@#$REAL_LIBEXEC#g" "$SRC_DIR/data/ibus-setup-rime.desktop.in" \
+    > "$APPS_DIR/ibus-setup-rime.desktop"
 # 独立应用入口（可出现在应用菜单/搜索中）
-cat > "$APPS_DIR/ibus-rime-setup.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Rime Preferences
-Name[zh_CN]=Rime 输入法设置
-Comment=Settings panel for ibus-rime
-Comment[zh_CN]=ibus-rime 图形化设置面板
-Exec=$REAL_LIBEXEC/ibus-setup-rime
-Icon=/usr/share/ibus-rime/icons/rime.png
-Terminal=false
-Categories=Settings;DesktopSettings;
-EOF
+sed "s#@LIBEXEC_DIR@#$REAL_LIBEXEC#g" "$SRC_DIR/data/ibus-rime-setup.desktop.in" \
+    > "$APPS_DIR/ibus-rime-setup.desktop"
 
 echo
 echo "安装完成。"

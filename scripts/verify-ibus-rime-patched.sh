@@ -4,8 +4,9 @@
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+IBUS_RIME_VERSION=${IBUS_RIME_VERSION:-1.6.0}
 BUILD_DIR=${BUILD_DIR:-$ROOT_DIR/build}
-SRC_DIR=$BUILD_DIR/ibus-rime-src
+SRC_DIR=$BUILD_DIR/ibus-rime-src-$IBUS_RIME_VERSION
 DEVROOT=$BUILD_DIR/devroot
 
 if [ ! -f "$SRC_DIR/rime_engine.c" ]; then

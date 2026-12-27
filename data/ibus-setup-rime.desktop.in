@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=IBus Rime Setup
+Name[zh_CN]=Rime 输入法设置
+Comment=Set Rime Preferences
+Comment[zh_CN]=设置 Rime 输入法首选项
+Exec=@LIBEXEC_DIR@/ibus-setup-rime
+Icon=/usr/share/ibus-rime/icons/rime.png
+NoDisplay=true
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Settings;

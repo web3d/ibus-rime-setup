@@ -1,0 +1,79 @@
+name: Build distribution packages
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb:
+    name: Build .deb (${{ matrix.suffix }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suffix: ubuntu22.04
+            image: ubuntu:22.04
+          - suffix: ubuntu24.04
+            image: ubuntu:24.04
+          - suffix: ubuntu26.04
+            image: ubuntu:26.04
+          - suffix: debian12
+            image: debian:12
+          - suffix: debian13
+            image: debian:13
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build package in ${{ matrix.image }}
+        run: |
+          set -eux
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -e DEBIAN_FRONTEND=noninteractive \
+            "${{ matrix.image }}" \
+            sh -c "./scripts/ci-build-in-container.sh '${{ matrix.suffix }}'"
+
+      - name: Show built packages
+        run: ls -la dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibus-rime-setup-${{ matrix.suffix }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build-deb
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: List packages
+        run: ls -la artifacts/
+
+      - name: Upload packages to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" artifacts/*.deb --clobber
+          else
+            gh release create "$tag" artifacts/*.deb --title "$tag" --generate-notes
+          fi

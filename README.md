@@ -1,0 +1,135 @@
+# ibus-rime-setup
+
+> GUI虽然容易过时，但我需要先看到它才能懂它。
+
+参照 IBus 设置面板（`ibus-setup`）为 **ibus-rime** 开发的图形化参数设置面板。
+
+ibus-rime 本身没有设置界面，所有配置都要手改 `~/.config/ibus/rime/*.custom.yaml` 再重新部署。
+本工具提供一个 GTK3 界面的面板：可以出现在 `ibus-setup` 的 Rime 引擎「首选项」按钮、GNOME 设置的输入源菜单「首选项」，也可以独立启动。
+
+## 功能
+
+窗口为一个 8 页 Notebook，底部是「放弃更改 / 应用并部署 / 关闭」操作栏：
+
+| 页面 | 编辑文件 | 内容 |
+| --- | --- | --- |
+| 常规 | `default.custom.yaml` | `menu/page_size`、`switcher/*`（标题、快捷键、记忆选项、折叠/简写、分隔符）、`ascii_composer`（Caps Lock 行为与 6 个切换键行为） |
+| 外观 | `ibus_rime.custom.yaml` | `style/horizontal`、`inline_preedit`、`preedit_style`、`cursor_type`、`color_scheme` |
+| 输入方案 | `default.custom.yaml` | `schema_list` 增删、排序；查看方案说明；立即切换当前方案；跳转编辑方案选项 |
+| 方案选项 | `<方案ID>.custom.yaml` | `switches/@N/reset`；动态生成 `translator` / `grammar` / `speller` / `reverse_lookup` / `custom_phrase` 等 section 下的全部标量、布尔、整数与字符串列表字段 |
+| 按键 | `default.custom.yaml` | `key_binder` 8 个预设勾选、自定义绑定增删改（accept / send|select|toggle / when）、`selector/bindings`、`recognizer/patterns` |
+| 标点 | `default.custom.yaml` | `punctuator/full_shape` 与 `punctuator/half_shape` 的按键→输出映射（YAML 编辑，带语法校验与回显） |
+| 高级 | 任意 `*.custom.yaml` | 直接编辑任意文件的 `patch` 内容（覆盖表单未列出的全部配置项，如 `punctuator/symbols`、引擎组件、模糊音等），按差异合并 |
+| 维护 | — | 界面语言切换；目录与组件版本；应用并部署、重新部署、同步用户词库、重载引擎、重启 IBus、打开用户配置目录；带日志输出 |
+
+按钮「…」可捕获按键组合（如 `Control+grave`、`Shift+Tab`、`F4`），与 ibus-setup 的快捷键录入方式一致。
+
+## 界面语言
+
+支持中文（`zh_CN`）与英文（`en_US`）两套完整界面；中文界面不混入英文配置标识符（配置键名只出现在高级/标点 YAML 编辑区和文件路径中）。
+
+- 默认语言：`--lang` 参数 > 环境变量 `IBUS_RIME_SETUP_LANG` > 保存的偏好（`维护` 页可切换，写入 `~/.config/ibus-rime-setup/language`）> 系统 locale（`zh*`→中文，`en*`→英文，无法判断时默认中文）。
+- 切换后立即重建全部页面；有未保存修改时会要求先应用或放弃。
+
+```sh
+./bin/ibus-setup-rime --lang en
+IBUS_RIME_SETUP_LANG=zh_CN ./bin/ibus-setup-rime
+```
+
+### 「应用并部署」做了什么
+
+1. 校验各页面待提交内容（标点 YAML、高级 YAML 解析等），失败则中止且不写文件。
+2. **预检**：把用户目录的 YAML 与现有 `build/` 复制到临时目录，写入待提交的 custom 文件后调用 `rime_deployer --build` 试部署；失败则不改动真实配置。
+3. 写入有变化的 `*.custom.yaml`（原子替换，保留文件头部注释；无修改的键不会丢失）。
+4. 对真实用户目录执行 `rime_deployer --build ~/.config/ibus/rime /usr/share/rime-data ~/.config/ibus/rime/build`。
+5. 若当前正在使用 Rime，结束 `ibus-engine-rime` 并用 `ibus engine rime` 重新拉起（ibus-rime 会在启动时重新加载默认配置并编译 `ibus_rime.custom.yaml`）；否则清理残留进程，下次切换到 Rime 时生效。
+
+「放弃更改」会丢弃内存中的全部修改并重新从磁盘加载；关闭窗口时如存在未应用修改会询问。
+
+## 安装与卸载
+
+依赖（Ubuntu/Debian 包名）：
+
+```sh
+sudo apt install python3-gi gir1.2-gtk-3.0 python3-yaml librime-bin
+```
+
+安装（写入 `/usr/libexec/ibus-setup-rime`、`/usr/share/ibus-rime-setup`、桌面入口，需要 root）：
+
+```sh
+cd ibus-rime-setup
+sudo ./install.sh
+```
+
+安装脚本会写入两个桌面文件：
+
+- `/usr/share/applications/ibus-setup-rime.desktop`（`NoDisplay=true`，供 GNOME 设置按 `ibus-setup-<引擎名>.desktop` 规则查找）
+- `/usr/share/applications/ibus-rime-setup.desktop`（可出现在应用菜单/搜索中的独立入口）
+
+### 三种打开方式
+
+1. **GNOME 设置**：设置 → 键盘（Keyboard）→ 输入源（Input Sources）→ `Chinese (Rime)` 右侧三点菜单 → **Preferences / 首选项**。
+   GNOME Control Center 会按 `ibus-setup-<IBus 引擎名>.desktop` 查找桌面文件（Rime 的引擎名是 `rime`，因此需要 `ibus-setup-rime.desktop`）；安装脚本已经写好该文件，不需要改 `rime.xml` 或 `ibus-setup`。
+2. **IBus 首选项**：`ibus-setup` → 输入法 → 选中「中文 (Rime) / rime」→ 点击「首选项」。ibus-setup 检测到 `/usr/libexec/ibus-setup-rime` 后会自动启用该按钮。
+3. 直接运行 `/usr/libexec/ibus-setup-rime`，或在应用菜单里找「Rime 输入法设置」。
+
+卸载：
+
+```sh
+sudo ./uninstall.sh
+```
+
+卸载会移除程序、两个桌面入口与 launcher，不会删除 `~/.config/ibus/rime` 下的用户配置。
+
+## 开发与测试
+
+直接运行（无需安装）：
+
+```sh
+python3 -m ibus_rime_setup
+# 或
+./bin/ibus-setup-rime --user-data-dir /path/to/rime --shared-data-dir /usr/share/rime-data
+```
+
+测试（核心测试用临时目录跑真实的 `rime_deployer --build`；UI 测试需要图形显示环境，在临时副本上操作，引擎重载被替换为替身）：
+
+```sh
+python3 -m unittest discover -s tests -v
+# 或分开运行
+python3 -m unittest -v tests.test_core           # 配置模型 / 部署 / i18n / 引擎重载逻辑
+python3 -m unittest -v tests.test_ui_flow        # 界面流程（编辑、应用、放弃、语言切换）
+python3 -m unittest -v tests.test_all_parameters # 全量参数回归：逐页点击/切换每个控件并应用验证
+```
+
+`tests/test_all_parameters.py` 是保留的**全量参数点击回归脚本**：
+- 在临时用户目录复制你的配置与 `build/`，真实调用 `rime_deployer --build`（引擎重载替换为替身）；
+- 依次操作常规、外观、输入方案（含添加/移除方案对话框）、方案选项（遍历当前方案列表中的每个方案、每个开关与每个字段）、按键（预设、自定义绑定/选择器/识别器的新增/编辑/删除对话框）、标点（全角/半角）、高级（每个 custom 文件）、维护（部署/同步/重载/重启/打开目录）；
+- 每次应用后核对 `build/` 编译产物与预期值一致，并检查方案选项页的控件集合覆盖该方案所有可表单化的字段；
+- 运行后不会触碰真实的 `~/.config/ibus/rime`。
+
+`install.sh` 支持 `DESTDIR=/tmp/stage` 做打包预演。
+
+## 参数覆盖说明
+
+**已表单可视化：**
+
+- `default.yaml` 全部用户参数：`menu/page_size`、`switcher/*`（6 项）、`ascii_composer/good_old_caps_lock` 与 6 个 `switch_key`、`schema_list`、`key_binder/bindings`（8 个预设 + 自定义绑定）、`selector/bindings`、`recognizer/patterns`、`punctuator/full_shape` 与 `half_shape`（YAML 映射编辑）。
+- `ibus_rime.yaml` 全部 5 项 `style/*`。
+- 方案级：`switches/@N/reset`，以及 `translator`、`grammar`、`speller`、`reverse_lookup`、`custom_phrase`、`simplifier` 等 section 下全部标量/布尔/整数/字符串列表字段（当前方案的每个叶子都有表单控件）。
+
+**未做表单控件、但可在「高级」页以原始 YAML 编辑**（均为高级/内部项）：
+
+- `engine` 管线（`filters` / `processors` / `segmentors` / `translators`）；
+- `punctuator/symbols`（`luna_pinyin` 的数字/符号表，dict-of-list）；
+- 方案级 `key_binder` / `recognizer` / `selector` / `menu` / `punctuator` 的 `import_preset` 或全局项的局部覆盖；
+- `abc_segmentor/extra_tags`（`stroke` 内部标签）；
+- `schema` 元数据（`name` / `schema_id` / `version` / `author` / `description`）只读展示，不属于可调参数；
+- `config_version` 为 librime 内部版本号，不提供编辑。
+
+## 重要提示
+
+- 面板直接修改你的 Rime 配置。首次使用前建议自行备份 `~/.config/ibus/rime`（例如 `cp -a ~/.config/ibus/rime ~/.config/ibus/rime.bak`）。
+- `ibus_rime.custom.yaml` 不会由 `rime_deployer` 编译：`build/ibus_rime.yaml` 是 ibus-rime 引擎启动时自己读取并编译的，所以修改外观后必须经过「应用并部署」（内部会重启引擎）才生效。
+- `key_binder/bindings/__patch` 不能通过 custom patch 直接覆盖（librime 会报 incompatible node type）。本工具在修改按键相关设置时，会把当前启用的预设展开成完整的 `key_binder/bindings` 列表写入 `default.custom.yaml`（这样预设不再随系统 `key_bindings.yaml` 更新，界面中有提示）。
+- 方案选项页只列出 `<方案ID>.custom.yaml` 中可表单化的 section 字段；`engine`、`punctuator/symbols` 等未列出的项可在「高级」页直接编辑。
+- 方案列表/方案选项覆盖了 `default.custom.yaml` 与 `<方案ID>.custom.yaml`，其余自定义文件（如额外的 `.schema.yaml`）本工具不改动。

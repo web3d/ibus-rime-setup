@@ -1,0 +1,10 @@
+#!/bin/sh
+# ibus-setup 引擎首选项入口：安装到 /usr/libexec/ibus-setup-rime
+# ibus-setup 在选中 Rime 引擎时检测到该文件就会点亮「首选项 / Preferences」按钮。
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -f "$SELF_DIR/../ibus_rime_setup/__init__.py" ]; then
+    BASE_DIR="$SELF_DIR/.."
+else
+    BASE_DIR="${IBUS_RIME_SETUP_DIR:-/usr/share/ibus-rime-setup}"
+fi
+exec /usr/bin/python3 "$BASE_DIR/ibus_rime_setup_main.py" "$@"
